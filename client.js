@@ -1412,7 +1412,7 @@
           const auth = getServiceAuthority(c);
           const logoSvg = getServiceLogoSvg(c);
           const watermarkSvg = getServiceWatermarkSvg(c);
-          const statusText = c.status === 'approved' ? 'Completed' : (c.status === 'in_review' ? 'In Progress' : (c.status === 'pending_documents' ? 'Pending Papers' : 'Active'));
+          const statusText = c.clientStage || (c.status === 'approved' ? 'Completed' : (c.status === 'in_review' ? 'In Progress' : (c.status === 'pending_documents' ? 'Pending Papers' : 'Active')));
           const statusClass = c.status === 'approved' ? 'status-approved' : (c.status === 'in_review' ? 'status-in_review' : 'status-pending');
 
           return `
@@ -1554,7 +1554,7 @@
         rejected: 'Needs Attention',
         pending_documents: 'Waiting for Documents'
       };
-      metaStatusEl.textContent = statusLabels[c.status] || (c.status || 'Active');
+      metaStatusEl.textContent = c.clientStage ? `${c.clientStage} (${statusLabels[c.status] || c.status})` : (statusLabels[c.status] || (c.status || 'Active'));
     }
 
     // 3. Updated At & Created At Dates
@@ -1577,35 +1577,97 @@
       }
     }
 
-    // 4. Remark / Status Note
+    // 4. Remark / Status Note + Timestamps & Assigned Team (Work Emails)
     const remarkEl = document.getElementById('serviceDetailRemarkText');
     if (remarkEl) {
-      remarkEl.textContent = c.statusNote || 'Your application is progressing normally without any blockers.';
+      const fmtTs = (dt) => {
+        if (!dt) return null;
+        const d = new Date(dt);
+        if (Number.isNaN(d.getTime())) return null;
+        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      };
+
+      let extraHtml = `<div>${escapeHtml(c.statusNote || 'Your application is progressing normally without any blockers.')}</div>`;
+
+      if (c.timestamps) {
+        const tsItems = [
+          ['Deal Created', fmtTs(c.timestamps.dealCreatedAt || c.createdAt)],
+          ['Accounts Verified', fmtTs(c.timestamps.accountsVerifiedAt)],
+          ['Legal Verified', fmtTs(c.timestamps.legalVerifiedAt)],
+          ['Operations Started', fmtTs(c.timestamps.operationsStartedAt)],
+          ['Completed', fmtTs(c.timestamps.serviceCompletedAt)]
+        ].filter((pair) => pair[1]);
+        if (tsItems.length > 0) {
+          extraHtml += `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed rgba(148,163,184,0.35); font-size:12px;">
+            <strong>Stage Timestamps:</strong><br/>
+            ${tsItems.map(([lbl, val]) => `• ${escapeHtml(lbl)}: <strong>${escapeHtml(val)}</strong>`).join('<br/>')}
+          </div>`;
+        }
+      }
+
+      if (c.assignments) {
+        const assignItems = [
+          ['BDM', c.assignments.bdm],
+          ['Accounts', c.assignments.accounts],
+          ['Legal', c.assignments.legal],
+          ['Operations', c.assignments.operations]
+        ].filter((pair) => pair[1] && (pair[1].name || pair[1].workEmail));
+        if (assignItems.length > 0) {
+          extraHtml += `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed rgba(148,163,184,0.35); font-size:12px;">
+            <strong>Assigned Team &amp; Work Mail:</strong><br/>
+            ${assignItems.map(([dept, info]) => {
+              const namePart = info.name ? escapeHtml(info.name) : 'Assigned';
+              const mailPart = info.workEmail ? ` (<a href="mailto:${escapeHtml(info.workEmail)}" style="color:inherit; text-decoration:underline;">${escapeHtml(info.workEmail)}</a>)` : '';
+              return `• ${escapeHtml(dept)}: <strong>${namePart}</strong>${mailPart}`;
+            }).join('<br/>')}
+          </div>`;
+        }
+      }
+
+      remarkEl.innerHTML = extraHtml;
     }
 
-    // 5. Stepper
+    // 5. Stepper (CRM 4-stage flow: Account Queue -> Legal Queue -> Operation Queue -> Completed)
     const stepperContainer = document.getElementById('serviceDetailProgressStepper');
     if (stepperContainer) {
-      const isApproved = c.status === 'approved';
-      const isReview = c.status === 'in_review';
-      const step1Class = 'completed';
-      const step2Class = isApproved ? 'completed' : (isReview ? 'active' : '');
-      const step3Class = isApproved ? 'completed' : '';
+      if (c.clientStage) {
+        const stages = ['Account Queue', 'Legal Queue', 'Operation Queue', 'Completed'];
+        const activeIdx = Math.max(0, stages.indexOf(c.clientStage));
+        stepperContainer.innerHTML = stages.map((label, idx) => {
+          const cls = idx < activeIdx || (c.clientStage === 'Completed' && idx === 3)
+            ? 'completed'
+            : idx === activeIdx
+              ? 'active'
+              : '';
+          return `
+            <div class="cp-step ${cls}">
+              <div class="cp-step-circle">${idx + 1}</div>
+              <div class="cp-step-label">${escapeHtml(label)}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const isApproved = c.status === 'approved';
+        const isReview = c.status === 'in_review';
+        const step1Class = 'completed';
+        const step2Class = isApproved ? 'completed' : (isReview ? 'active' : '');
+        const step3Class = isApproved ? 'completed' : '';
 
-      stepperContainer.innerHTML = `
-        <div class="cp-step ${step1Class}">
-          <div class="cp-step-circle">1</div>
-          <div class="cp-step-label">KYC & Preparation</div>
-        </div>
-        <div class="cp-step ${step2Class}">
-          <div class="cp-step-circle">2</div>
-          <div class="cp-step-label">Government Review</div>
-        </div>
-        <div class="cp-step ${step3Class}">
-          <div class="cp-step-circle">3</div>
-          <div class="cp-step-label">Certificate Issued</div>
-        </div>
-      `;
+        stepperContainer.innerHTML = `
+          <div class="cp-step ${step1Class}">
+            <div class="cp-step-circle">1</div>
+            <div class="cp-step-label">KYC & Preparation</div>
+          </div>
+          <div class="cp-step ${step2Class}">
+            <div class="cp-step-circle">2</div>
+            <div class="cp-step-label">Government Review</div>
+          </div>
+          <div class="cp-step ${step3Class}">
+            <div class="cp-step-circle">3</div>
+            <div class="cp-step-label">Certificate Issued</div>
+          </div>
+        `;
+      }
     }
 
     // 6. Assigned Documents with Preview & Download Options
@@ -1616,7 +1678,10 @@
       d.docType !== 'company' &&
       d.category !== 'company_document' &&
       d.category !== 'client_kyc' &&
-      d.caseId && (d.caseId === c.caseId || d.caseId === c.id)
+      (
+        (d.caseId && (d.caseId === c.caseId || d.caseId === c.id)) ||
+        (d.dealCode && c.dealCode && d.dealCode === c.dealCode)
+      )
     );
 
     if (docsCountEl) docsCountEl.textContent = assignedDocs.length;

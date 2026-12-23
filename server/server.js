@@ -2028,18 +2028,191 @@ app.post('/api/portal/ops/tickets/:id/reply', requireStaff, async (req, res) => 
 // CLIENT PORTAL API (FOR LOGGED-IN CLIENTS)
 // ==========================================
 
+// Fetch client details & service progression from CorporateMart CRM
+async function fetchCrmClientOverview({ email = '', phone = '' } = {}) {
+  const crmBaseUrl = (process.env.CRM_API_URL || '').replace(/\/+$/, '');
+  const crmApiKey = process.env.CRM_API_KEY || '';
+  if (!crmBaseUrl || !crmApiKey || (!email && !phone)) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const params = new URLSearchParams();
+    if (email) params.set('email', email);
+    if (phone) params.set('phone', phone);
+    const resp = await fetch(`${crmBaseUrl}/client-portal/overview?${params.toString()}`, {
+      headers: { 'x-crm-api-key': crmApiKey },
+      signal: controller.signal,
+    });
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    return json && json.success ? json : null;
+  } catch (err) {
+    console.warn('[CRM Sync] Skipped CRM overview fetch:', err.message);
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function mergePortalWithCrmData(localData, crmData, user) {
+  const localCases = Array.isArray(localData?.cases) ? localData.cases : [];
+  const localDocs = Array.isArray(localData?.documents) ? localData.documents : [];
+  const localTickets = Array.isArray(localData?.tickets) ? localData.tickets : [];
+
+  if (!crmData) {
+    return {
+      clientProfile: null,
+      stats: localData?.stats || {
+        totalServices: localCases.length,
+        activeServices: localCases.filter((c) => c.status === 'in_review' || c.status === 'pending_documents').length,
+        completedServices: localCases.filter((c) => c.status === 'approved').length,
+        totalDocuments: localDocs.length,
+        openTickets: localTickets.filter((t) => t.status !== 'resolved').length,
+      },
+      cases: localCases,
+      documents: localDocs,
+      tickets: localTickets,
+      crmDeals: [],
+    };
+  }
+
+  const crmCases = (crmData.services || []).map((svc) => ({
+    id: svc.id,
+    caseId: svc.caseId || svc.dealCode,
+    dealCode: svc.dealCode,
+    clientStage: svc.clientStage || 'Operation Queue',
+    serviceName: svc.serviceName,
+    companyName: svc.companyName || crmData.client?.companyName || user?.companyName || '',
+    status: svc.status || 'in_review',
+    rawStatus: svc.rawStatus,
+    statusNote: svc.statusNote,
+    govApplicationNumber: svc.govApplicationNumber,
+    targetCompletionDate: svc.targetCompletionDate,
+    completedAt: svc.completedAt,
+    createdAt: svc.createdAt,
+    updatedAt: svc.updatedAt,
+    timestamps: svc.timestamps || {},
+    assignments: svc.assignments || {},
+    source: 'CRM',
+  }));
+
+  const existingCaseKeys = new Set(
+    crmCases.map((c) => `${(c.dealCode || '').toLowerCase()}::${(c.serviceName || '').toLowerCase()}`)
+  );
+  const mergedCases = [
+    ...crmCases,
+    ...localCases.filter((c) => !existingCaseKeys.has(`${(c.caseId || '').toLowerCase()}::${(c.serviceName || '').toLowerCase()}`)),
+  ];
+
+  const crmDocs = (crmData.documents || []).map((doc) => {
+    const isIssuedDoc = doc.documentType === 'FINAL_DELIVERABLE_CERTIFICATE' || doc.documentType === 'LEGAL_AGREEMENT';
+    return {
+      id: doc.id,
+      docId: doc.id,
+      dealCode: doc.dealCode,
+      caseId: doc.dealCode,
+      title: doc.title,
+      fileName: doc.fileName,
+      docType: isIssuedDoc ? 'issued' : 'company',
+      category: isIssuedDoc ? (doc.category || 'Deliverable Certificate') : 'client_kyc',
+      documentType: doc.documentType,
+      companyName: doc.companyName,
+      fileUrl: doc.downloadUrl,
+      downloadUrl: doc.downloadUrl,
+      createdAt: doc.createdAt,
+      source: 'CRM',
+    };
+  });
+  const mergedDocs = [...crmDocs, ...localDocs];
+
+  const activeServices = mergedCases.filter((c) => c.status === 'in_review' || c.status === 'pending_documents').length;
+  const completedServices = mergedCases.filter((c) => c.status === 'approved').length;
+  const openTickets = localTickets.filter((t) => t.status !== 'resolved').length;
+
+  return {
+    clientProfile: crmData.client || null,
+    crmDeals: crmData.deals || [],
+    stats: {
+      totalServices: mergedCases.length,
+      activeServices,
+      completedServices,
+      totalDocuments: mergedDocs.length,
+      openTickets,
+    },
+    cases: mergedCases,
+    documents: mergedDocs,
+    tickets: localTickets,
+  };
+}
+
+// Provision Client Portal User from CorporateMart CRM on Deal Creation
+app.post('/api/portal/crm/provision-client', async (req, res) => {
+  try {
+    const configuredKey = process.env.CRM_API_KEY || '';
+    const providedKey = req.headers['x-crm-api-key'];
+    if (!configuredKey || !providedKey || providedKey !== configuredKey) {
+      return res.status(401).json({ error: 'Unauthorized CRM provisioning request.' });
+    }
+
+    const { name, companyName, email, phone, password } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return res.status(400).json({ error: 'Valid client email is required.' });
+    }
+
+    const existing = await db.findUserByEmail(cleanEmail);
+    if (existing && existing.role === 'client') {
+      return res.json({
+        success: true,
+        created: false,
+        email: cleanEmail,
+      });
+    }
+
+    const finalPassword = String(password || '').trim() || 'Client@123';
+    const created = await db.createPortalClient({
+      name: name || companyName || 'Client',
+      companyName: companyName || name || 'Corporate Client',
+      email: cleanEmail,
+      phone: phone || '',
+      password: finalPassword,
+    });
+
+    return res.status(201).json({
+      success: true,
+      created: true,
+      email: created.email,
+      password: finalPassword,
+    });
+  } catch (err) {
+    console.error('[CRM Provision] Error creating client portal account:', err);
+    return res.status(500).json({ error: err.message || 'Failed to provision client account.' });
+  }
+});
+
 // Client Dashboard Data
 app.get('/api/portal/client/dashboard', requireAuth, async (req, res) => {
   try {
-    const data = await db.getClientPortalData(req.user.id, req.user.email, req.user.companyName);
+    const [localData, crmData] = await Promise.all([
+      db.getClientPortalData(req.user.id, req.user.email, req.user.companyName),
+      fetchCrmClientOverview({ email: req.user.email, phone: req.user.phone }),
+    ]);
+    const merged = mergePortalWithCrmData(localData, crmData, req.user);
+    const crmClient = merged.clientProfile;
+
     return res.json({
       success: true,
       client: {
         id: req.user.id,
-        name: req.user.name,
-        companyName: req.user.companyName || req.user.name,
-        email: req.user.email,
-        phone: req.user.phone || '',
+        name: crmClient?.clientName || req.user.name,
+        companyName: crmClient?.companyName || req.user.companyName || req.user.name,
+        email: crmClient?.email || req.user.email,
+        phone: crmClient?.phone || req.user.phone || '',
+        gstin: crmClient?.gstin || null,
+        panNumber: crmClient?.panNumber || null,
+        city: crmClient?.city || null,
+        state: crmClient?.state || null,
         plan: req.user.plan || 'free',
         isSubscriber: Boolean(
           (req.user.plan === 'pro' || req.user.plan === 'growth' || req.user.plan === 'corporate') &&
@@ -2047,7 +2220,11 @@ app.get('/api/portal/client/dashboard', requireAuth, async (req, res) => {
           new Date(req.user.subscriptionExpiresAt).getTime() > Date.now()
         )
       },
-      ...data
+      stats: merged.stats,
+      cases: merged.cases,
+      documents: merged.documents,
+      tickets: merged.tickets,
+      crmDeals: merged.crmDeals,
     });
   } catch (err) {
     console.error('Error fetching client dashboard:', err);
@@ -2058,8 +2235,12 @@ app.get('/api/portal/client/dashboard', requireAuth, async (req, res) => {
 // Client Services List
 app.get('/api/portal/client/services', requireAuth, async (req, res) => {
   try {
-    const data = await db.getClientPortalData(req.user.id, req.user.email, req.user.companyName);
-    return res.json({ success: true, services: data.cases || [] });
+    const [localData, crmData] = await Promise.all([
+      db.getClientPortalData(req.user.id, req.user.email, req.user.companyName),
+      fetchCrmClientOverview({ email: req.user.email, phone: req.user.phone }),
+    ]);
+    const merged = mergePortalWithCrmData(localData, crmData, req.user);
+    return res.json({ success: true, services: merged.cases || [] });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to fetch services' });
   }
@@ -2068,8 +2249,12 @@ app.get('/api/portal/client/services', requireAuth, async (req, res) => {
 // Client Documents List
 app.get('/api/portal/client/documents', requireAuth, async (req, res) => {
   try {
-    const data = await db.getClientPortalData(req.user.id, req.user.email, req.user.companyName);
-    return res.json({ success: true, documents: data.documents || [] });
+    const [localData, crmData] = await Promise.all([
+      db.getClientPortalData(req.user.id, req.user.email, req.user.companyName),
+      fetchCrmClientOverview({ email: req.user.email, phone: req.user.phone }),
+    ]);
+    const merged = mergePortalWithCrmData(localData, crmData, req.user);
+    return res.json({ success: true, documents: merged.documents || [] });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to fetch documents' });
   }

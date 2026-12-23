@@ -2252,7 +2252,7 @@ window.addEventListener("resize", () => {
 
   function openDualPopup() {
     if (!dualModal) return;
-    setPopupTab("poster");
+    setPopupTab("lead");
     dualModal.classList.add("is-open");
     dualModal.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";

@@ -2836,64 +2836,18 @@
 
     <!-- Mobile Segmented Tab Switcher (Visible only on mobile <= 880px) -->
     <div class="dual-popup-tabs" role="tablist" aria-label="Modal options">
-      <button type="button" class="dual-tab-btn active" role="tab" id="dualTabPoster" aria-selected="true" data-tab-target="poster">
-        <span class="dual-tab-icon">🎁</span>
-        <span>Govt Funding 2026</span>
-      </button>
-      <button type="button" class="dual-tab-btn" role="tab" id="dualTabLead" aria-selected="false" data-tab-target="lead">
+      <button type="button" class="dual-tab-btn active" role="tab" id="dualTabLead" aria-selected="true" data-tab-target="lead">
         <span class="dual-tab-icon">📞</span>
         <span>Free Consultation</span>
       </button>
+      <button type="button" class="dual-tab-btn" role="tab" id="dualTabPoster" aria-selected="false" data-tab-target="poster">
+        <span class="dual-tab-icon">🎁</span>
+        <span>Govt Funding 2026</span>
+      </button>
     </div>
 
-    <div class="dual-popup-grid" data-active-tab="poster">
-      <!-- 1. FUNDING POSTER (Portrait Orientation) -->
-      <div class="funding-poster-dialog portrait-poster" id="fundingPosterModal">
-        <div>
-          <div class="funding-poster-badge">
-            <span class="funding-badge-dot"></span>
-            GOVERNMENT &amp; STARTUP FUNDING 2026
-          </div>
-
-          <h2 class="funding-poster-title" id="fundingPosterTitle">
-            Check If You Are Eligible For Funding &amp; Which Funding Scheme Fits You
-          </h2>
-
-
-          <div class="funding-poster-highlights">
-            <div class="funding-highlight-card">
-              <span class="fhc-value">₹50 Lakhs</span>
-              <span class="fhc-label">Grants &amp; Seed Support (SISFS / MeitY)</span>
-            </div>
-            <div class="funding-highlight-card">
-              <span class="fhc-value">₹2 Crore</span>
-              <span class="fhc-label">Collateral-Free Credit (CGTMSE / MUDRA)</span>
-            </div>
-            <div class="funding-highlight-card">
-              <span class="fhc-value">50+ Schemes</span>
-              <span class="fhc-label">Central &amp; State Schemes Available</span>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <a href="fundraising.html" class="funding-poster-cta" id="fundingPosterCta">
-            <span>Check Funding Eligibility Now</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </a>
-
-          <!-- Mobile Switch Link to Consultation -->
-          <div class="poster-mobile-switch-hint">
-            <span>Need 1-on-1 guidance?</span>
-            <button type="button" class="poster-switch-link" data-switch-to="lead">Speak with an Expert &rarr;</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. LEAD CONSULTATION FORM (Right Column of Single Unified Card) -->
+    <div class="dual-popup-grid" data-active-tab="lead">
+      <!-- 1. LEAD CONSULTATION FORM (Left Column of Single Unified Card) -->
       <div class="lead-modal-dialog" id="onLoadLeadModalCard">
         <div class="lead-modal-header">
           <div class="lead-eyebrow">
@@ -2959,14 +2913,60 @@
             </a>
           </div>
 
-          <!-- Mobile Switch Link back to Funding Poster -->
+          <!-- Mobile Switch Link to Funding Poster -->
           <div class="lead-mobile-switch-hint">
             <span>Explore startup grants &amp; credit?</span>
-            <button type="button" class="poster-switch-link" data-switch-to="poster">&larr; View Funding Schemes</button>
+            <button type="button" class="poster-switch-link" data-switch-to="poster">View Funding Schemes &rarr;</button>
           </div>
 
           <div class="cr-form-success" id="onLoadLeadFormSuccess" style="display:none;">Thanks! Your consultation request has been received. Our expert will contact you shortly.</div>
         </form>
+      </div>
+
+      <!-- 2. FUNDING POSTER (Right Column of Single Unified Card) -->
+      <div class="funding-poster-dialog portrait-poster" id="fundingPosterModal">
+        <div>
+          <div class="funding-poster-badge">
+            <span class="funding-badge-dot"></span>
+            GOVERNMENT &amp; STARTUP FUNDING 2026
+          </div>
+
+          <h2 class="funding-poster-title" id="fundingPosterTitle">
+            Check If You Are Eligible For Funding &amp; Which Funding Scheme Fits You
+          </h2>
+
+
+          <div class="funding-poster-highlights">
+            <div class="funding-highlight-card">
+              <span class="fhc-value">₹50 Lakhs</span>
+              <span class="fhc-label">Grants &amp; Seed Support (SISFS / MeitY)</span>
+            </div>
+            <div class="funding-highlight-card">
+              <span class="fhc-value">₹2 Crore</span>
+              <span class="fhc-label">Collateral-Free Credit (CGTMSE / MUDRA)</span>
+            </div>
+            <div class="funding-highlight-card">
+              <span class="fhc-value">50+ Schemes</span>
+              <span class="fhc-label">Central &amp; State Schemes Available</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <a href="fundraising.html" class="funding-poster-cta" id="fundingPosterCta">
+            <span>Check Funding Eligibility Now</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </a>
+
+          <!-- Mobile Switch Link to Consultation -->
+          <div class="poster-mobile-switch-hint">
+            <span>Need 1-on-1 guidance?</span>
+            <button type="button" class="poster-switch-link" data-switch-to="lead">&larr; Speak with an Expert</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
