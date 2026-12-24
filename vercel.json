@@ -1,6 +1,35 @@
 {
   "version": 2,
   "cleanUrls": false,
+  "headers": [
+    {
+      "source": "/(images|icons|videos)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(pdf|png|jpg|jpeg|webp|svg|ico|woff2|mp4)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(css|js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    }
+  ],
   "redirects": [
     { "source": "/contact", "destination": "/contact_us.html", "permanent": true },
     { "source": "/contact-us", "destination": "/contact_us.html", "permanent": true },

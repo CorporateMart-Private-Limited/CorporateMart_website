@@ -9,7 +9,7 @@
   const HELPLINE_PHONE = "+91 90810 00886";
   const HELPLINE_TEL = "+919081000886";
   const WHATSAPP_PHONE = "919081000886";
-  const ASSISTANT_AVATAR_IMG = "images/ai_female_assistant.jpg";
+  const ASSISTANT_AVATAR_IMG = "images/ai_female_assistant.webp";
   // Web3Forms submission is handled securely server-side via /api/leads using process.env.WEB3FORMS_ACCESS_KEY.
   // Optional client-side override can be provided via window.WEB3FORMS_ACCESS_KEY.
   const WEB3FORMS_ACCESS_KEY = (typeof window !== "undefined" && window.WEB3FORMS_ACCESS_KEY) || "";

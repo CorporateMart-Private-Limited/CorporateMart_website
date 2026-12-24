@@ -7881,7 +7881,7 @@ body.dark-mode .search-empty {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-image: url("/icons/pexels-art-by-andia-1063290491-20580802.jpg"); /* your path */
+  background-image: url("/icons/pexels-art-by-andia-1063290491-20580802.webp"); /* your path */
   background-size: cover;
   background-position: center bottom; /* building sits lower; sky fills top */
   background-repeat: no-repeat;

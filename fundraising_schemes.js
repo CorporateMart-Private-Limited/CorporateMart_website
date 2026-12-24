@@ -783,7 +783,7 @@
 
     if (elements.modalSowBtn) {
       const isLoan = ft.includes('loan');
-      elements.modalSowBtn.href = isLoan ? 'images/Loan_SOW.jpeg' : 'images/Fund_SOW.jpeg';
+      elements.modalSowBtn.href = isLoan ? 'images/Loan_SOW.webp' : 'images/Fund_SOW.webp';
     }
 
     elements.modalBackdrop.classList.add('is-open');

@@ -48,9 +48,9 @@
     assets.baseGreen.onload = checkReady;
     assets.orbitRail.onload = checkReady;
 
-    assets.baseBlue.src = 'icons/' + folder + '/center_base_blue.png?v=centered_1';
-    assets.baseGreen.src = 'icons/' + folder + '/center_base_green.png?v=centered_1';
-    assets.orbitRail.src = 'icons/' + folder + '/orbit_rail.png?v=centered_1';
+    assets.baseBlue.src = 'icons/' + folder + '/center_base_blue.webp?v=centered_1';
+    assets.baseGreen.src = 'icons/' + folder + '/center_base_green.webp?v=centered_1';
+    assets.orbitRail.src = 'icons/' + folder + '/orbit_rail.webp?v=centered_1';
 
     POD_CONFIGS.forEach((cfg) => {
       const img = new Image();
@@ -78,8 +78,8 @@
     const ctxLight = canvasLight ? canvasLight.getContext('2d') : null;
     const ctxDark = canvasDark ? canvasDark.getContext('2d') : null;
 
-    const lightAssets = loadThemeAssets('kavach_light');
-    const darkAssets = loadThemeAssets('kavach');
+    let lightAssets = document.body.classList.contains('dark-mode') ? null : loadThemeAssets('kavach_light');
+    let darkAssets = document.body.classList.contains('dark-mode') ? loadThemeAssets('kavach') : null;
 
     let rotationDeg = 0;
     let lastTimestamp = 0;
@@ -158,10 +158,12 @@
       if (isVisible) {
         const isDark = document.body.classList.contains('dark-mode');
 
-        if (isDark && ctxDark && darkAssets.ready) {
-          drawToCanvas(ctxDark, canvasDark, darkAssets, rotationDeg);
-        } else if (!isDark && ctxLight && lightAssets.ready) {
-          drawToCanvas(ctxLight, canvasLight, lightAssets, rotationDeg);
+        if (isDark && ctxDark) {
+          if (!darkAssets) darkAssets = loadThemeAssets('kavach');
+          if (darkAssets.ready) drawToCanvas(ctxDark, canvasDark, darkAssets, rotationDeg);
+        } else if (!isDark && ctxLight) {
+          if (!lightAssets) lightAssets = loadThemeAssets('kavach_light');
+          if (lightAssets.ready) drawToCanvas(ctxLight, canvasLight, lightAssets, rotationDeg);
         }
       }
 

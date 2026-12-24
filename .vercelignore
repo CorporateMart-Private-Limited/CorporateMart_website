@@ -1,0 +1,7 @@
+videos_backup/
+scratch/
+docs_and_references/
+*.log
+.env
+server/.env
+scratch_*.js
